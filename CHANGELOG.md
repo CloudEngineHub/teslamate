@@ -5,6 +5,7 @@
 ### New features
 
 - feat: show the commit next to the version in the settings and the log, for example 4.5.0 (abcd123), so a build of a branch is recognizable without a version change (#5994 - @JakobLichterfeld)
+- feat(nix): default new installations to the PostgreSQL version NixOS picks for their stateVersion, while existing installations keep PostgreSQL 17 (#6024 - @JakobLichterfeld)
 
 ### Improvements and bug fixes
 
@@ -26,6 +27,8 @@
 - ci: scope workflow permissions to jobs, drop unused ones, document the rest and name all jobs for zizmor's pedantic audits (#6015 - @JakobLichterfeld)
 - ci: cancel superseded runs in the image build, stale, flake-lock and cache cleanup workflows and queue the GHCR purge instead of dropping runs (#6017 - @JakobLichterfeld)
 - ci: drop the unused workflow_call trigger from the Docker publish and GHCR purge workflows (#6017 - @JakobLichterfeld)
+- build: pin the Elixir and Grafana base images by digest (#6019 - @JakobLichterfeld)
+- ci: clean up untagged GHCR images on a daily schedule instead of on every closed pull request, so that package-wide cleanup no longer depends on unrelated pull requests closing (#6020, #6021 - @JakobLichterfeld)
 
 #### Dashboards
 
