@@ -12,6 +12,7 @@
 - feat: officially support PostgreSQL 19 (#5982 - @swiffer)
 - fix(vehicle): broadcast the summary on every poll while an update is installing, so the installation progress on MQTT no longer stays stale (#5985 - @JakobLichterfeld, @luvs01)
 - feat: use Grafana 13.3.2 (#6001 - @swiffer)
+- fix(mqtt): let Home Assistant name the discovered entities (#6000 - @nebhale)
 
 #### Build, CI, internal
 
@@ -29,6 +30,12 @@
 - ci: drop the unused workflow_call trigger from the Docker publish and GHCR purge workflows (#6017 - @JakobLichterfeld)
 - build: pin the Elixir and Grafana base images by digest (#6019 - @JakobLichterfeld)
 - ci: clean up untagged GHCR images on a daily schedule instead of on every closed pull request, so that package-wide cleanup no longer depends on unrelated pull requests closing (#6020, #6021 - @JakobLichterfeld)
+- build(deps): update flake.lock (#6018)
+- build(deps): bump finch from 0.24.0 to 0.25.0 in /elixir (#6008)
+- build(deps): bump clap from 4.6.7 to 4.6.9 in /rust (#6010)
+- build(deps): bump localize_web from 1.3.1 to 1.4.0 in /elixir (#6011)
+- build(deps-dev): bump sass from 1.108.1 to 1.108.2 in /elixir/assets (#6012)
+- build(deps): bump @geoman-io/leaflet-geoman-free from 2.20.6 to 2.20.8 in /elixir/assets (#6013)
 
 #### Dashboards
 
@@ -36,12 +43,14 @@
 
 - fix(i18n): restore the placeholders that translations dropped or misnamed, so the software update tooltip shows its percentage in nine languages, and the range at 100% and the number validation errors show their values in Japanese (#5986 - @JakobLichterfeld)
 - i18n(tr): translate the missing web UI strings and fix existing translations (#5992 - @oguzhandemirelx)
+- i18n(cs): add a Czech translation of the web UI; browsers set to Slovak now get it instead of English (#6006 - @kalich5)
 
 #### Documentation
 
 - docs: fix the Tesla Fleet API link in the API guide (#5981 - @farisbasha)
 - docs(dev): restructure the contribution guide (#5983 - @JakobLichterfeld)
 - docs: recommend PostgreSQL 19 in the installation guides (#5982 - @swiffer)
+- docs(mqtt): replace the manual Home Assistant YAML with discovery examples (#6000 - @nebhale)
 
 ## [4.5.0] - 2026-11-17
 
