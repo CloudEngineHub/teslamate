@@ -6,6 +6,7 @@
 
 - feat: show the commit next to the version in the settings and the log, for example 4.5.0 (abcd123), so a build of a branch is recognizable without a version change (#5994 - @JakobLichterfeld)
 - feat(nix): default new installations to the PostgreSQL version NixOS picks for their stateVersion, while existing installations keep PostgreSQL 17 (#6024 - @JakobLichterfeld)
+- feat(geocoder): look up addresses on your own Nominatim server with NOMINATIM_API_HOST (#6026 - @gridpin-reserve)
 
 ### Improvements and bug fixes
 
@@ -36,6 +37,13 @@
 - build(deps): bump localize_web from 1.3.1 to 1.4.0 in /elixir (#6011)
 - build(deps-dev): bump sass from 1.108.1 to 1.108.2 in /elixir/assets (#6012)
 - build(deps): bump @geoman-io/leaflet-geoman-free from 2.20.6 to 2.20.8 in /elixir/assets (#6013)
+- build(deps): bump postgrex from 0.22.4 to 0.23.0 in /elixir (#6029)
+- build(deps): bump the actions-deps group across 2 directories with 2 updates (#6030)
+- build(deps): bump cross-spawn from 7.0.6 to 7.1.2 in /website (#6031)
+- build(deps): bump leaflet-control-geocoder from 4.0.0 to 42.0.0 in /elixir/assets (#6009)
+- build(deps): bump http-proxy-middleware from 2.0.10 to 2.0.12 in /website (#6032)
+- build(deps): bump terser from 5.46.1 to 5.51.4 in /website (#6033)
+- build(deps): bump ws from 8.21.0 to 8.23.1 in /website (#6034)
 
 #### Dashboards
 
@@ -51,6 +59,7 @@
 - docs(dev): restructure the contribution guide (#5983 - @JakobLichterfeld)
 - docs: recommend PostgreSQL 19 in the installation guides (#5982 - @swiffer)
 - docs(mqtt): replace the manual Home Assistant YAML with discovery examples (#6000 - @nebhale)
+- docs: add a PWA guide, linked from the README, and clarify the remote access note, now on every install page (#5455 - @JakobLichterfeld)
 
 ## [4.5.0] - 2026-11-17
 
