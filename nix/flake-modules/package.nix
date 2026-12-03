@@ -15,8 +15,17 @@
       # use. wx pulls a GUI stack (wxwidgets, webkitgtk) into every build:
       # 0.5 GiB of the NixOS module test's build closure. The devenv shell and
       # the lint app use this toolchain too, so development matches the release.
-      beamPackages = pkgs.beam_minimal.packagesWith pkgs.beam_minimal.interpreters.erlang_29;
-      elixir = beamPackages.elixir_1_20;
+      #
+      # Since nixpkgs 26.11, fetchMixDeps and mixRelease no longer take
+      # `elixir` or `hex`: they use the package set's own. Overriding the
+      # set's Elixir pins it for the mix deps, hex and the release alike, and
+      # mix.exs needs a newer Elixir than the set's default.
+      beamPackages = pkgs.beam_minimal.packages.erlang_29.overrideScope (
+        final: prev: {
+          elixir = final.elixir_1_20;
+        }
+      );
+      elixir = beamPackages.elixir;
       rebar3 = beamPackages.rebar3;
 
       # The whole repository, under a fixed name: mix.exs reads ../VERSION and
@@ -40,9 +49,7 @@
       mixFodDeps = beamPackages.fetchMixDeps {
         TOP_SRC = src;
         pname = "${pname}-mix-deps";
-        # Without it, fetchMixDeps falls back to beamPackages' default Elixir,
-        # which is older than mix.exs allows. hex follows this Elixir.
-        inherit src version elixir;
+        inherit src version;
         # See src above for why the root is the repository, not elixir/.
         sourceRoot = "${srcName}/elixir";
         hash = "sha256-qX2OpZKif8/GVHYBTUxErJifcSKPdEsIyu7BMlmrqGk="; # if you change the mix deps, you need to update this hash
@@ -52,30 +59,18 @@
       nodejs = pkgs.nodejs;
       assetsRoot = src + "/elixir/assets";
 
-      # assets/package-lock.json links phoenix, phoenix_html and
-      # phoenix_live_view as `file:../deps/*`. That directory only exists in a
-      # working tree after `mix deps.get`, so the already fetched mix deps are
-      # substituted for them here. Every other dependency is fetched from the
-      # integrity hashes in package-lock.json, which is why this needs no
-      # aggregate hash of its own.
-      npmSources = pkgs.importNpmLock {
-        npmRoot = assetsRoot;
-        packageSourceOverrides = {
-          "node_modules/phoenix" = "${mixFodDeps}/phoenix";
-          "node_modules/phoenix_html" = "${mixFodDeps}/phoenix_html";
-          "node_modules/phoenix_live_view" = "${mixFodDeps}/phoenix_live_view";
-        };
-      };
-
+      # Every npm dependency is fetched from the integrity hashes in
+      # assets/package-lock.json, which is why this needs no aggregate hash of
+      # its own. phoenix, phoenix_html and phoenix_live_view are not npm
+      # dependencies: the asset build in postBuild below resolves them from
+      # ./deps, the link to the mix deps that mixRelease itself creates in its
+      # configurePhase.
       nodePackages = pkgs.importNpmLock.buildNodeModules {
         npmRoot = assetsRoot;
         inherit nodejs;
         derivationArgs = {
           pname = "${pname}-assets";
           inherit version;
-          # Overrides the sources buildNodeModules would derive itself, so that
-          # the phoenix packages resolve to mixFodDeps (see npmSources above).
-          npmDeps = npmSources;
           postInstall = ''
             ln -s $out/node_modules/.bin $out/bin
           '';
@@ -90,7 +85,6 @@
           inherit
             pname
             version
-            elixir
             src
             mixFodDeps
             ;
@@ -98,7 +92,6 @@
           sourceRoot = "${srcName}/elixir";
 
           postBuild = ''
-            ln -sf ${mixFodDeps}/deps deps
             ln -sf ${nodePackages}/node_modules assets/node_modules
             export PATH="${pkgs.nodejs}/bin:${nodePackages}/bin:$PATH"
             ${nodejs}/bin/npm run deploy --prefix ./assets
