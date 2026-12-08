@@ -54,6 +54,9 @@ Grafana no longer bundles its PostgreSQL data source since 13.2, so with Grafana
 - sec(deps): add websocket-driver override at version 0.8.3 in /website (#6039 - @JakobLichterfeld)
 - ci: check in the NixOS module test that Grafana's TeslaMate data source reaches the database (#6044 - @JakobLichterfeld)
 - ci: update the Grafana PostgreSQL data source plugin weekly by pull request (#6044 - @JakobLichterfeld)
+- build(deps): bump ecto_sql from 3.14.0 to 3.15.0 in /elixir, and omit the ignored `nul` column option so a fresh database migrates (#6027 - @swiffer)
+- build(deps): update flake.lock (#6046)
+- build(nix): pin the devenv PostgreSQL to 19, since nixpkgs 26.11 moved the unversioned alias to 18 (#6050 - @JakobLichterfeld)
 
 #### Dashboards
 
@@ -70,6 +73,8 @@ Grafana no longer bundles its PostgreSQL data source since 13.2, so with Grafana
 - docs: recommend PostgreSQL 19 in the installation guides (#5982 - @swiffer)
 - docs(mqtt): replace the manual Home Assistant YAML with discovery examples (#6000 - @nebhale)
 - docs: add a PWA guide, linked from the README, and clarify the remote access note, now on every install page (#5455 - @JakobLichterfeld)
+- docs(projects): remove the projects that read the database, as MQTT is the only supported integration surface (#6048 - @JakobLichterfeld)
+- docs(projects): remove TeslaMate Guru, as its AI-generated answers are neither written nor reviewed by us (#6049 - @JakobLichterfeld)
 
 ## [4.5.0] - 2026-11-17
 
