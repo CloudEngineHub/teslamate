@@ -19,6 +19,14 @@ Grafana no longer bundles its PostgreSQL data source since 13.2, so with Grafana
 - feat: use Grafana 13.3.2 (#6001 - @swiffer)
 - fix(mqtt): let Home Assistant name the discovered entities (#6000 - @nebhale)
 - fix(nix): install Grafana's PostgreSQL data source plugin declaratively, as Grafana no longer bundles it since 13.2 and every dashboard failed with "Datasource TeslaMate was not found" on NixOS 26.11 (#6044 - @JakobLichterfeld)
+- fix(import): keep the first data point of an import and after every wake-up, so imported drives and states no longer start late (#6060 - @JakobLichterfeld)
+- fix(import): skip and list a row, drive or charge with a value TeslaMate cannot save instead of stopping the import (#6062 - @JakobLichterfeld)
+- fix(import): no longer skip rows whose text looks like a number, such as a trim badging of 85 (#6062 - @JakobLichterfeld)
+- fix(import): close a drive and complete a charge that is still running when the import completes, fails or is interrupted, so they carry the dates of their first and last data point (#6068 - @JakobLichterfeld)
+- fix(import): remove a drive or charge still running when the import ends that TeslaMate cannot save, such as one lasting more than 23 days, and list it with the skipped rows, so you see what the import removed (#6068 - @JakobLichterfeld)
+- fix(import): keep an import incomplete while a drive or charge still running at its end cannot be closed, and retry closing it when TeslaMate restarts, so a complete import leaves no drive or charge open (#6068 - @JakobLichterfeld)
+- fix(vehicle): give a drive or charge the date of its first data point as soon as it starts, so the dashboards show its actual start while it is still running (#6069 - @JakobLichterfeld)
+- fix(import): keep the data point at which the car falls asleep or goes offline, so imported asleep and offline states start at that point and a single offline data point is no longer lost (#6072 - @JakobLichterfeld)
 
 #### Build, CI, internal
 
@@ -57,6 +65,10 @@ Grafana no longer bundles its PostgreSQL data source since 13.2, so with Grafana
 - build(deps): bump ecto_sql from 3.14.0 to 3.15.0 in /elixir, and omit the ignored `nul` column option so a fresh database migrates (#6027 - @swiffer)
 - build(deps): update flake.lock (#6046)
 - build(nix): pin the devenv PostgreSQL to 19, since nixpkgs 26.11 moved the unversioned alias to 18 (#6050 - @JakobLichterfeld)
+- test(characterization): replay the import end to end from its CSV files (#6058 - @JakobLichterfeld)
+- test(characterization): pin that the poll ending a drive is stored as two positions (#6058 - @JakobLichterfeld)
+- ci: lint the GitHub Actions workflows with actionlint in the linting job, so that workflow errors fail CI before they reach main (#6065 - @JakobLichterfeld)
+- ci(typos): spell-check with the typos version from nixpkgs, pinned by flake.lock, instead of the typos action, and provide typos in the devenv shell, so that local checks find the same spelling errors as CI (#6067 - @JakobLichterfeld)
 
 #### Dashboards
 

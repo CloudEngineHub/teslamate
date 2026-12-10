@@ -1189,9 +1189,9 @@ defmodule TeslaMate.Vehicles.Vehicle do
 
   #### :online
 
-  def handle_event(:internal, {:update, {event, _vehicle}}, :online, data)
-      when event in [:offline, :asleep] do
-    {:next_state, :start, reset_activity(data), schedule_fetch(data)}
+  def handle_event(:internal, {:update, {state, _vehicle}} = event, :online, data)
+      when state in [:offline, :asleep] do
+    {:next_state, :start, reset_activity(data), handle_from_start(event, data)}
   end
 
   def handle_event(:internal, {:update, {:online, vehicle}}, state, %Data{} = data)
@@ -1248,18 +1248,7 @@ defmodule TeslaMate.Vehicles.Vehicle do
         address_id = find_address_id(position, data)
 
         {:ok, cproc} =
-          Repo.transaction(fn ->
-            {:ok, cproc} =
-              call(data.deps.log, :start_charging_process, [
-                data.car,
-                position,
-                [address_id: address_id]
-              ])
-
-            :ok = insert_charge(cproc, vehicle, data)
-
-            cproc
-          end)
+          Repo.transaction(fn -> start_charging_process(position, address_id, vehicle, data) end)
 
         ["Charging", "SOC: #{lvl}%", geofence_name(cproc.geofence)]
         |> Enum.reject(&is_nil/1)
@@ -1395,12 +1384,12 @@ defmodule TeslaMate.Vehicles.Vehicle do
 
   def handle_event(
         :internal,
-        {:update, {:offline, _}},
+        {:update, {:offline, _}} = event,
         :driving,
         %Data{driving_status: {:offline, _}, current_drive: nil} = data
       ) do
     {:next_state, :start, reset_activity(%Data{data | last_used: data.deps.clock.utc_now()}),
-     schedule_fetch(data)}
+     handle_from_start(event, data)}
   end
 
   def handle_event(
@@ -1450,14 +1439,7 @@ defmodule TeslaMate.Vehicles.Vehicle do
 
         {:ok, %Log.ChargingProcess{charge_energy_added: added}} =
           Repo.transaction(fn ->
-            {:ok, cproc} =
-              call(data.deps.log, :start_charging_process, [
-                data.car,
-                position,
-                [address_id: address_id]
-              ])
-
-            :ok = insert_charge(cproc, put_charge_defaults(last), data)
+            cproc = start_charging_process(position, address_id, put_charge_defaults(last), data)
             :ok = insert_charge(cproc, put_charge_defaults(now), data)
             {:ok, cproc} = call(data.deps.log, :complete_charging_process, [cproc])
 
@@ -1488,12 +1470,12 @@ defmodule TeslaMate.Vehicles.Vehicle do
 
   def handle_event(
         :internal,
-        {:update, {:asleep, _vehicle}},
+        {:update, {:asleep, _vehicle}} = event,
         :driving,
         %Data{current_drive: drv} = data
       ) do
     unless is_nil(drv), do: timeout_drive(drv, data)
-    {:next_state, :start, reset_activity(data), schedule_fetch(data)}
+    {:next_state, :start, reset_activity(data), handle_from_start(event, data)}
   end
 
   #### msg: :online
@@ -1634,12 +1616,12 @@ defmodule TeslaMate.Vehicles.Vehicle do
      schedule_fetch(interval, data)}
   end
 
-  def handle_event(:internal, {:update, {:offline, _}}, {:asleep, _interval}, data) do
-    {:next_state, :start, reset_activity(data), schedule_fetch(data)}
+  def handle_event(:internal, {:update, {:offline, _}} = event, {:asleep, _interval}, data) do
+    {:next_state, :start, reset_activity(data), handle_from_start(event, data)}
   end
 
-  def handle_event(:internal, {:update, {:asleep, _}}, {:offline, _interval}, data) do
-    {:next_state, :start, reset_activity(data), schedule_fetch(data)}
+  def handle_event(:internal, {:update, {:asleep, _}} = event, {:offline, _interval}, data) do
+    {:next_state, :start, reset_activity(data), handle_from_start(event, data)}
   end
 
   def handle_event(:internal, {:update, {:online, _}} = event, {state, _interval}, %Data{} = data)
@@ -2021,9 +2003,33 @@ defmodule TeslaMate.Vehicles.Vehicle do
     end
   end
 
+  # Opens the charging process with its first charge, the charge state of the
+  # vehicle, inside the caller's transaction. It is dated with that charge, as
+  # Log.complete_charging_process/1 dates it from its charges, not with the
+  # date of its position, which the drive state carries: the charge is the
+  # data that starts it. A first charge that the changeset validation of
+  # Log.insert_charge/2 rejects is not stored; the charging process keeps its
+  # date until completing dates it with the first charge stored, if any.
+  defp start_charging_process(position, address_id, %Vehicle{} = first_charge, data) do
+    {:ok, cproc} =
+      call(data.deps.log, :start_charging_process, [
+        data.car,
+        position,
+        charge_date(first_charge),
+        [address_id: address_id]
+      ])
+
+    :ok = insert_charge(cproc, first_charge, data)
+
+    cproc
+  end
+
+  defp charge_date(%Vehicle{charge_state: charge_state}),
+    do: parse_timestamp(charge_state.timestamp)
+
   defp insert_charge(charging_process, %Vehicle{} = vehicle, data) do
     attrs = %{
-      date: parse_timestamp(vehicle.charge_state.timestamp),
+      date: charge_date(vehicle),
       battery_heater_on: vehicle.charge_state.battery_heater_on,
       battery_heater: vehicle.climate_state.battery_heater,
       battery_heater_no_power: vehicle.climate_state.battery_heater_no_power,
@@ -2231,7 +2237,7 @@ defmodule TeslaMate.Vehicles.Vehicle do
 
     {:ok, drive} =
       Repo.transaction(fn ->
-        {:ok, drive} = call(deps.log, :start_drive, [car])
+        {:ok, drive} = call(deps.log, :start_drive, [car, position.date])
         {:ok, _pos} = call(deps.log, :insert_position, [drive, position])
         drive
       end)
@@ -2503,6 +2509,15 @@ defmodule TeslaMate.Vehicles.Vehicle do
 
   defp schedule_fetch(_n, _unit, %Data{import?: true}), do: {:state_timeout, 0, :fetch}
   defp schedule_fetch(n, unit, data), do: {:state_timeout, fetch_timeout(n, unit, data), :fetch}
+
+  # A reading that ends the current state is handled from :start. Live, :start
+  # reads the car again. An import cannot read a moment again: its next read is
+  # the next row (Import.FakeApi), and the row that ended the state would never
+  # be logged. So in an import, :start handles this reading itself.
+  defp handle_from_start({:update, _} = event, %Data{import?: true}),
+    do: {:next_event, :internal, event}
+
+  defp handle_from_start({:update, _}, %Data{} = data), do: schedule_fetch(data)
 
   defp fetch_timeout(n, unit, %Data{deps: deps}), do: deps.clock.fetch_timeout(n, unit)
 

@@ -349,9 +349,11 @@ defmodule TeslaMate.Log do
 
   ## Drive
 
-  def start_drive(%Car{id: id}) do
+  # Dated with start_date, the date of the drive's first position, as
+  # close_drive/1 dates it: never with the time the drive is created.
+  def start_drive(%Car{id: id}, %DateTime{} = start_date) do
     %Drive{car_id: id}
-    |> Drive.changeset(%{start_date: DateTime.utc_now()})
+    |> Drive.changeset(%{start_date: start_date})
     |> Repo.insert()
   end
 
@@ -667,8 +669,16 @@ defmodule TeslaMate.Log do
   end
 
   # Takes the address id from the caller, which looks it up outside of any
-  # transaction: the lookup queries Nominatim, which takes a while.
-  def start_charging_process(%Car{id: id}, %{latitude: _, longitude: _} = attrs, opts \\ []) do
+  # transaction: the lookup queries Nominatim, which takes a while. Dated
+  # with start_date, the date of the first charge, as
+  # complete_charging_process/1 dates it: never with the time the charging
+  # process is created.
+  def start_charging_process(
+        %Car{id: id},
+        %{latitude: _, longitude: _} = attrs,
+        %DateTime{} = start_date,
+        opts \\ []
+      ) do
     address_id = Keyword.get(opts, :address_id)
     position = Map.put(attrs, :car_id, id)
 
@@ -679,7 +689,7 @@ defmodule TeslaMate.Log do
 
     with {:ok, cproc} <-
            %ChargingProcess{car_id: id, address_id: address_id, geofence_id: geofence_id}
-           |> ChargingProcess.changeset(%{start_date: DateTime.utc_now(), position: position})
+           |> ChargingProcess.changeset(%{start_date: start_date, position: position})
            |> Repo.insert() do
       {:ok, Repo.preload(cproc, [:address, :geofence])}
     end
@@ -927,6 +937,146 @@ defmodule TeslaMate.Log do
       _ ->
         recalculate_efficiency(car, settings, opts)
     end
+  end
+
+  ## Open sessions
+
+  # The open drives and then the open charging processes of the car that
+  # delete_open_sessions_before/2 takes, each kind in the order of its ids.
+  def list_open_sessions_before(%Car{id: car_id}, date_limit) do
+    drives = open_drives_before(car_id, date_limit) |> order_by(:id) |> Repo.all()
+
+    charging_processes =
+      open_charging_processes_before(car_id, date_limit) |> order_by(:id) |> Repo.all()
+
+    drives ++ charging_processes
+  end
+
+  # Deletes the open drives of the car with their positions and the open
+  # charging processes with their charges and their position, all or nothing.
+  # Takes only sessions whose positions (drive) or charges (charging process)
+  # all lie before date_limit; a nil date_limit takes every open session of
+  # the car. Only its positions or charges date an open session: earlier
+  # versions dated it with the wall-clock time it was created until it was
+  # closed, so its start_date does not. One without any is kept unless
+  # date_limit is nil. Hands back {kind, id, deleted rows} per session.
+  def delete_open_sessions_before(%Car{id: car_id}, date_limit) do
+    Repo.transaction(fn ->
+      drives =
+        open_drives_before(car_id, date_limit)
+        |> select([d], d.id)
+        |> lock("FOR UPDATE")
+        |> Repo.all()
+        |> Enum.map(&delete_open_drive/1)
+
+      charging_processes =
+        open_charging_processes_before(car_id, date_limit)
+        |> select([c], {c.id, c.position_id})
+        |> lock("FOR UPDATE")
+        |> Repo.all()
+        |> Enum.map(&delete_open_charging_process/1)
+
+      drives ++ charging_processes
+    end)
+  end
+
+  # Deletes one session as delete_open_sessions_before/2 does, if it is still
+  # open: a closed session is kept. Hands back {kind, id, deleted rows}, or nil
+  # for a kept session.
+  def delete_open_session(%Drive{id: id}) do
+    Repo.transaction(fn ->
+      from(d in Drive, where: d.id == ^id and is_nil(d.end_date), select: d.id)
+      |> lock("FOR UPDATE")
+      |> Repo.one()
+      |> case do
+        nil -> nil
+        id -> delete_open_drive(id)
+      end
+    end)
+  end
+
+  def delete_open_session(%ChargingProcess{id: id}) do
+    Repo.transaction(fn ->
+      from(c in ChargingProcess,
+        where: c.id == ^id and is_nil(c.end_date),
+        select: {c.id, c.position_id}
+      )
+      |> lock("FOR UPDATE")
+      |> Repo.one()
+      |> case do
+        nil -> nil
+        session -> delete_open_charging_process(session)
+      end
+    end)
+  end
+
+  defp open_drives_before(car_id, date_limit) do
+    from(d in Drive, as: :drive, where: d.car_id == ^car_id and is_nil(d.end_date))
+    |> drives_dated_before(date_limit)
+  end
+
+  defp open_charging_processes_before(car_id, date_limit) do
+    from(c in ChargingProcess,
+      as: :charging_process,
+      where: c.car_id == ^car_id and is_nil(c.end_date)
+    )
+    |> charging_processes_dated_before(date_limit)
+  end
+
+  defp drives_dated_before(query, nil), do: query
+
+  defp drives_dated_before(query, %DateTime{} = date_limit) do
+    from d in query,
+      where:
+        exists(
+          from p in Position,
+            where: p.drive_id == parent_as(:drive).id and p.date < ^date_limit,
+            select: 1
+        ),
+      where:
+        not exists(
+          from p in Position,
+            where: p.drive_id == parent_as(:drive).id and p.date >= ^date_limit,
+            select: 1
+        )
+  end
+
+  defp charging_processes_dated_before(query, nil), do: query
+
+  defp charging_processes_dated_before(query, %DateTime{} = date_limit) do
+    from c in query,
+      where:
+        exists(
+          from ch in Charge,
+            where:
+              ch.charging_process_id == parent_as(:charging_process).id and
+                ch.date < ^date_limit,
+            select: 1
+        ),
+      where:
+        not exists(
+          from ch in Charge,
+            where:
+              ch.charging_process_id == parent_as(:charging_process).id and
+                ch.date >= ^date_limit,
+            select: 1
+        )
+  end
+
+  # The positions' drive_id would only be set to NULL on delete; the terrain
+  # elevation queue entry goes with the drive.
+  defp delete_open_drive(id) do
+    {positions, _} = Repo.delete_all(from p in Position, where: p.drive_id == ^id)
+    {1, _} = Repo.delete_all(from d in Drive, where: d.id == ^id)
+    {:drive, id, positions}
+  end
+
+  # The position is deleted after the charging process, which references it.
+  defp delete_open_charging_process({id, position_id}) do
+    {charges, _} = Repo.delete_all(from c in Charge, where: c.charging_process_id == ^id)
+    {1, _} = Repo.delete_all(from c in ChargingProcess, where: c.id == ^id)
+    {1, _} = Repo.delete_all(from p in Position, where: p.id == ^position_id)
+    {:charging_process, id, charges}
   end
 
   ## Update
