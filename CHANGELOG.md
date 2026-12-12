@@ -30,6 +30,7 @@ Grafana no longer bundles its PostgreSQL data source since 13.2, so with Grafana
 - fix(vehicle): give a drive or charge the date of its first data point as soon as it starts, so the dashboards show its actual start while it is still running (#6069 - @JakobLichterfeld)
 - fix(import): keep the data point at which the car falls asleep or goes offline, so imported asleep and offline states start at that point and a single offline data point is no longer lost (#6072 - @JakobLichterfeld)
 - fix(vehicle): log the data point at which a drive or charge starts or ends as one position, which reduces database writes and makes the speed histogram on Drive Stats, the elevation summary on Drive Details and the consumption on Charging Stats, Efficiency, Statistics and Trip correct (#6073 - @JakobLichterfeld)
+- fix(charging): when the charger switches between single and three phases during a session, determine the phase count per reported value, so energy used and the phases and power on Charge Details are right for each part (#6071 - @xxxarmitagexxx)
 
 #### Build, CI, internal
 
@@ -74,6 +75,10 @@ Grafana no longer bundles its PostgreSQL data source since 13.2, so with Grafana
 - ci(typos): spell-check with the typos version from nixpkgs, pinned by flake.lock, instead of the typos action, and provide typos in the devenv shell, so that local checks find the same spelling errors as CI (#6067 - @JakobLichterfeld)
 - test(grafana): fail CI when a dashboard query tests the drive_id of an adjacent position for null instead of comparing it with the position's own, so the step between two drives cannot count as driving (#6074 - @JakobLichterfeld)
 - build(deps): bump localize from 1.11.0 to 1.12.1 and localize_web from 1.4.0 to 1.7.0 in /elixir (#6051 - @swiffer)
+- ci: author the weekly Grafana PostgreSQL data source update as github-actions[bot] instead of whoever last changed the workflow's schedule (#6078 - @JakobLichterfeld)
+- build(deps): update grafana-postgresql-datasource (#6076)
+- build(deps): update flake.lock (#6077)
+- build(deps): bump clap from 4.6.9 to 4.6.10 in /rust (#6037)
 
 #### Dashboards
 
