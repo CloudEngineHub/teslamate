@@ -13,6 +13,7 @@ Grafana no longer bundles its PostgreSQL data source since 13.2, so with Grafana
 - feat: show the commit next to the version in the settings and the log, for example 4.5.0 (abcd123), so a build of a branch is recognizable without a version change (#5994 - @JakobLichterfeld)
 - feat(nix): default new installations to the PostgreSQL version NixOS picks for their stateVersion, while existing installations keep PostgreSQL 17 (#6024 - @JakobLichterfeld)
 - feat(geocoder): look up addresses on your own Nominatim server with NOMINATIM_API_HOST (#6026 - @gridpin-reserve)
+- feat: store the usable battery capacity when new per car on the settings page, so the Battery Health dashboard no longer shares it between all cars and calculates the rated range when new from it (#6059 - @jmtatsch)
 
 ### Improvements and bug fixes
 
@@ -31,6 +32,7 @@ Grafana no longer bundles its PostgreSQL data source since 13.2, so with Grafana
 - fix(import): keep the data point at which the car falls asleep or goes offline, so imported asleep and offline states start at that point and a single offline data point is no longer lost (#6072 - @JakobLichterfeld)
 - fix(vehicle): log the data point at which a drive or charge starts or ends as one position, which reduces database writes and makes the speed histogram on Drive Stats, the elevation summary on Drive Details and the consumption on Charging Stats, Efficiency, Statistics and Trip correct (#6073 - @JakobLichterfeld)
 - fix(charging): when the charger switches between single and three phases during a session, determine the phase count per reported value, so energy used and the phases and power on Charge Details are right for each part (#6071 - @xxxarmitagexxx)
+- fix(import): list the row from which the import leaves out data because TeslaMate already has data from that date on, and explain what discarding an interrupted import means for the next import (#6079 - @JakobLichterfeld)
 
 #### Build, CI, internal
 
