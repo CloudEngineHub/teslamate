@@ -33,6 +33,7 @@ Grafana no longer bundles its PostgreSQL data source since 13.2, so with Grafana
 - fix(vehicle): log the data point at which a drive or charge starts or ends as one position, which reduces database writes and makes the speed histogram on Drive Stats, the elevation summary on Drive Details and the consumption on Charging Stats, Efficiency, Statistics and Trip correct (#6073 - @JakobLichterfeld)
 - fix(charging): when the charger switches between single and three phases during a session, determine the phase count per reported value, so energy used and the phases and power on Charge Details are right for each part (#6071 - @xxxarmitagexxx)
 - fix(import): list the row from which the import leaves out data because TeslaMate already has data from that date on, and explain what discarding an interrupted import means for the next import (#6079 - @JakobLichterfeld)
+- fix(nix): let the backup, restore and delete scripts work with any database role name and with an external database server, and restore in a single transaction (#6082 - @JakobLichterfeld)
 
 #### Build, CI, internal
 
@@ -81,11 +82,16 @@ Grafana no longer bundles its PostgreSQL data source since 13.2, so with Grafana
 - build(deps): update grafana-postgresql-datasource (#6076)
 - build(deps): update flake.lock (#6077)
 - build(deps): bump clap from 4.6.9 to 4.6.10 in /rust (#6037)
+- refactor(vehicle): drop two clauses that can never match: a `models2` car type is already identified as Model S by the `models` clause, and the drive timestamp of the last response is never a DateTime (#6083 - @JakobLichterfeld)
+- fix(nix): let `devenv test` run `mix ci` in `elixir/` after waiting for the devenv database, so it runs the same Elixir checks as CI instead of failing with "Could not find a Mix.Project" (#6084 - @JakobLichterfeld)
+- build(nix): fetch the Elixir dependencies silently when the devenv shell loads and show the output only if fetching fails (#6085 - @JakobLichterfeld)
+- build(nix): rebuild the devenv shell in direnv when a flake module in `nix/flake-modules/` changes, so the shell no longer stays on an outdated configuration (#6086 - @JakobLichterfeld)
 
 #### Dashboards
 
 - feat(grafana): add a switch to the Visited dashboard to hide the city markers that cover the driven route (#6042 - @jheredianet)
 - feat(grafana): add a consumption trend, consumption by speed and charging KPIs to the Efficiency dashboard (#5895 - @jheredianet)
+- fix(grafana): sort the speed ranges in the Efficiency dashboard by number, so 100–120 no longer comes before 20–40, and color only the consumption, so the color still means something (#6081 - @jheredianet)
 
 #### Translations
 

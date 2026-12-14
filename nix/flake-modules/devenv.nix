@@ -86,10 +86,18 @@
           export RELEASE_COOKIE="1234567890123456789"
           export TZDATA_DIR="$DEVENV_ROOT/elixir/tzdata"
           export MIX_REBAR3="${config.teslamate.rebar3}/bin/rebar3";
-          MIX_EXS=elixir/mix.exs mix deps.get
+          # Show the output only if fetching fails, including stdout, where
+          # Hex prints why the dependency resolution failed.
+          if ! deps_output=$(MIX_EXS=elixir/mix.exs mix deps.get 2>&1); then
+            printf '%s\n' "$deps_output" >&2
+          fi
         '';
+        # `devenv test` in the flake integration runs this script without
+        # starting the processes: the database has to be up via `devenv up`.
+        # wait_for_port is defined by devenv's own enterTest prelude.
         enterTest = ''
-          mix test --warnings-as-errors
+          wait_for_port ${toString postgres_port}
+          (cd "$DEVENV_ROOT/elixir" && mix ci)
         '';
         processes.mqtt = {
           exec = "${pkgs.mosquitto}/bin/mosquitto -p ${toString mosquitto_port}";
