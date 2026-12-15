@@ -66,10 +66,14 @@ defmodule TeslaMate.Vehicles.Vehicle do
               # position or its start (see drive_position_stored/3), from which
               # Log.in_stream_gap?/1 tells whether the next poll lies in a stream gap.
               polls_since_stream_position: 0,
-              # The last position stored for the current drive (see
-              # drive_position_stored/3). A charging process inferred from range
-              # gained while the car was offline starts at this position.
-              last_drive_position: nil
+              # The newest position of the current drive by date, which is not
+              # always the last one stored: a poll can arrive after stream
+              # positions dated after it (see drive_position_stored/3). It is in
+              # D, N or R, as every position stored while driving that may be
+              # the newest. A poll dated before it does not end the drive, and a
+              # charging process inferred from range gained while the car was
+              # offline starts at it.
+              newest_drive_position: nil
   end
 
   @asleep_interval 30
@@ -861,17 +865,7 @@ defmodule TeslaMate.Vehicles.Vehicle do
 
   def handle_event(:info, {:stream, :inactive}, {:suspended, _prev_state}, data) do
     Logger.info("Stream :inactive in suspended, fetching vehicle state ...", car_id: data.car.id)
-    {:keep_state_and_data, {:next_event, :internal, :fetch_state}}
-  end
-
-  def handle_event(:info, {_ref, {state, %Vehicle{} = vehicle} = event}, {:suspended, _}, data)
-      when state in [:asleep, :offline] do
-    {:next_state, :start, reset_activity(observe_response(vehicle, data)),
-     [{:next_event, :internal, {:update, event}}, publish_changes()]}
-  end
-
-  def handle_event(:info, {_ref, {:online, %Vehicle{} = vehicle}}, {:suspended, _}, data) do
-    {:keep_state, observe_response(vehicle, data), publish_changes()}
+    {:keep_state_and_data, {:next_event, :internal, :fetch}}
   end
 
   #### Rest
@@ -1018,17 +1012,6 @@ defmodule TeslaMate.Vehicles.Vehicle do
   def handle_event(event, :fetch, _state, %Data{task: %Task{}} = data)
       when event in [:state_timeout, :internal] do
     Logger.info("Fetch already in progress ...", car_id: data.car.id)
-    :keep_state_and_data
-  end
-
-  def handle_event(:internal, :fetch_state, _state, %Data{car: car} = data) do
-    Task.async(fn ->
-      with {:ok, %Vehicle{state: state} = vehicle} when is_binary(state) <-
-             call(data.deps.api, :get_vehicle, [car.eid]) do
-        {String.to_existing_atom(state), vehicle}
-      end
-    end)
-
     :keep_state_and_data
   end
 
@@ -1324,13 +1307,15 @@ defmodule TeslaMate.Vehicles.Vehicle do
         unless is_nil(drv), do: timeout_drive(drv, data)
 
         # A poll is stored as one position. The charging process starts at the
-        # drive's last position stored before the car went offline.
-        %Log.Position{} = position = data.last_drive_position
+        # drive's newest position before the car went offline, which ends the
+        # drive, and not before it: the last poll can be older than a frame.
+        %Log.Position{} = position = data.newest_drive_position
         address_id = find_address_id(position, data)
+        first_charge = last |> put_charge_defaults() |> dated_not_before(position.date)
 
         {:ok, %Log.ChargingProcess{charge_energy_added: added}} =
           Repo.transaction(fn ->
-            cproc = start_charging_process(position, address_id, put_charge_defaults(last), data)
+            cproc = start_charging_process(position, address_id, first_charge, data)
             :ok = insert_charge(cproc, put_charge_defaults(now), data)
             {:ok, cproc} = call(data.deps.log, :complete_charging_process, [cproc])
 
@@ -1390,39 +1375,30 @@ defmodule TeslaMate.Vehicles.Vehicle do
         :internal,
         {:update, {:online, vehicle}},
         :driving,
-        %Data{driving_status: :available, current_drive: drv} = data
+        %Data{driving_status: :available} = data
       ) do
     interval = if streaming?(data), do: default_interval(), else: driving_interval()
 
     case vehicle do
       %Vehicle{drive_state: %Drive{shift_state: shift_state}} when shift_state in ~w(D N R) ->
-        {:ok, position} =
-          call(data.deps.log, :insert_position, [drv, create_drive_position(vehicle, data)])
-
-        data = drive_position_stored(data, vehicle, position)
-
-        {:keep_state, %{data | last_used: data.deps.clock.utc_now()},
-         [broadcast_summary(), schedule_fetch(interval, data)]}
+        continue_drive(vehicle, create_drive_position(vehicle, data), interval, data)
 
       %Vehicle{drive_state: %Drive{shift_state: shift_state}} when shift_state in [nil, "P"] ->
         position = create_drive_position(vehicle, data)
 
-        {:ok, {position, %Log.Drive{distance: km, duration_min: min} = drive}} =
-          Repo.transaction(fn ->
-            {:ok, position} = call(data.deps.log, :insert_position, [drv, position])
+        if moved_after?(position, data) do
+          # The poll arrived after a stream position dated after it: the car
+          # moved again since the poll's moment. The poll is stored as the
+          # past observation it is and decides nothing (#5865).
+          Logger.info(
+            "Driving / Poll in #{shift_state || "no gear"} dated before the newest position – continuing",
+            car_id: data.car.id
+          )
 
-            {:ok, drive} = call(data.deps.log, :close_drive, [drv])
-
-            {position, drive}
-          end)
-
-        :ok = put_drive_addresses(drive, data)
-
-        Logger.info("End of drive initiated by: #{inspect(vehicle.drive_state)}")
-        Logger.info("Driving / Ended / #{km && round(km)} km – #{min} min", car_id: data.car.id)
-
-        {:next_state, :start, reset_activity(%{data | last_used: data.deps.clock.utc_now()}),
-         {:next_event, :internal, {:update, {:online, vehicle}, {:stored, position}}}}
+          continue_drive(vehicle, position, interval, data)
+        else
+          end_drive(vehicle, position, data)
+        end
 
       %Vehicle{drive_state: nil} ->
         Logger.warning("drive_state is nil!", car_id: data.car.id)
@@ -1872,10 +1848,36 @@ defmodule TeslaMate.Vehicles.Vehicle do
          %Vehicle{},
          %Log.Position{} = position
        ),
-       do: %Data{data | polls_since_stream_position: n + 1, last_drive_position: position}
+       do: %Data{
+         data
+         | polls_since_stream_position: n + 1,
+           newest_drive_position: newer(data.newest_drive_position, position)
+       }
 
   defp drive_position_stored(%Data{} = data, %Stream.Data{}, %Log.Position{} = position),
-    do: %Data{data | polls_since_stream_position: 0, last_drive_position: position}
+    do: %Data{
+      data
+      | polls_since_stream_position: 0,
+        newest_drive_position: newer(data.newest_drive_position, position)
+    }
+
+  # On equal dates the position stored later wins.
+  defp newer(nil, %Log.Position{} = position), do: position
+
+  defp newer(%Log.Position{date: newest} = current, %Log.Position{date: date} = position) do
+    case DateTime.compare(date, newest) do
+      :lt -> current
+      _ -> position
+    end
+  end
+
+  # Whether the current drive holds a position dated after `position`. That
+  # position is in D, N or R (see Data.newest_drive_position): the car moved
+  # again after the moment of `position`.
+  defp moved_after?(%{date: date}, %Data{newest_drive_position: %Log.Position{date: newest}}),
+    do: DateTime.compare(newest, date) == :gt
+
+  defp moved_after?(_position, %Data{newest_drive_position: nil}), do: false
 
   # A position whose lookup cannot answer is recorded without elevation;
   # Terrain adds it later to a position of a drive, and a position outside a
@@ -1921,6 +1923,11 @@ defmodule TeslaMate.Vehicles.Vehicle do
 
   defp charge_date(%Vehicle{charge_state: charge_state}),
     do: parse_timestamp(charge_state.timestamp)
+
+  defp dated_not_before(%Vehicle{charge_state: %Charge{} = charge} = vehicle, %DateTime{} = date) do
+    timestamp = max(charge.timestamp, DateTime.to_unix(date, :millisecond))
+    %Vehicle{vehicle | charge_state: %Charge{charge | timestamp: timestamp}}
+  end
 
   defp insert_charge(charging_process, %Vehicle{} = vehicle, data) do
     attrs = %{
@@ -2284,7 +2291,7 @@ defmodule TeslaMate.Vehicles.Vehicle do
   end
 
   defp start_drive(source, %DateTime{} = date, %Data{car: car, deps: deps} = data) do
-    data = %Data{data | polls_since_stream_position: 0}
+    data = %Data{data | polls_since_stream_position: 0, newest_drive_position: nil}
     position = create_drive_position(source, data)
 
     Logger.info("Driving / Start", car_id: car.id)
@@ -2300,6 +2307,35 @@ defmodule TeslaMate.Vehicles.Vehicle do
     data = %Data{data | last_state_change: date, last_used: data.deps.clock.utc_now()}
 
     {drive, data}
+  end
+
+  defp continue_drive(%Vehicle{} = vehicle, position, interval, %Data{current_drive: drv} = data) do
+    {:ok, position} = call(data.deps.log, :insert_position, [drv, position])
+    data = drive_position_stored(data, vehicle, position)
+
+    {:keep_state, %{data | last_used: data.deps.clock.utc_now()},
+     [broadcast_summary(), schedule_fetch(interval, data)]}
+  end
+
+  # The poll that ends the drive is stored as its last position and handled
+  # from :start.
+  defp end_drive(%Vehicle{} = vehicle, position, %Data{current_drive: drv} = data) do
+    {:ok, {position, %Log.Drive{distance: km, duration_min: min} = drive}} =
+      Repo.transaction(fn ->
+        {:ok, position} = call(data.deps.log, :insert_position, [drv, position])
+
+        {:ok, drive} = call(data.deps.log, :close_drive, [drv])
+
+        {position, drive}
+      end)
+
+    :ok = put_drive_addresses(drive, data)
+
+    Logger.info("End of drive initiated by: #{inspect(vehicle.drive_state)}")
+    Logger.info("Driving / Ended / #{km && round(km)} km – #{min} min", car_id: data.car.id)
+
+    {:next_state, :start, reset_activity(%{data | last_used: data.deps.clock.utc_now()}),
+     {:next_event, :internal, {:update, {:online, vehicle}, {:stored, position}}}}
   end
 
   defp close_drive(drive, %Data{} = data) do
@@ -2343,7 +2379,7 @@ defmodule TeslaMate.Vehicles.Vehicle do
         current_update: nil,
         driving_status: nil,
         polls_since_stream_position: 0,
-        last_drive_position: nil
+        newest_drive_position: nil
     }
   end
 

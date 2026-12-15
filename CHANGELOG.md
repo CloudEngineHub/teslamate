@@ -34,6 +34,10 @@ Grafana no longer bundles its PostgreSQL data source since 13.2, so with Grafana
 - fix(charging): when the charger switches between single and three phases during a session, determine the phase count per reported value, so energy used and the phases and power on Charge Details are right for each part (#6071 - @xxxarmitagexxx)
 - fix(import): list the row from which the import leaves out data because TeslaMate already has data from that date on, and explain what discarding an interrupted import means for the next import (#6079 - @JakobLichterfeld)
 - fix(nix): let the backup, restore and delete scripts work with any database role name and with an external database server, and restore in a single transaction (#6082 - @JakobLichterfeld)
+- fix(vehicle): no longer send a second request to the Tesla API when the stream reports the car as inactive while logging is suspended and a request is still running or Tesla asks to wait (Retry-After), so TeslaMate no longer processes an older answer after a newer one and keeps to Tesla's rate limit (#6087 - @JakobLichterfeld)
+- fix(vehicle): no longer end a drive when an answer from the Tesla API shows the car in park at a moment after which the stream already showed it driving again, such as a short stop at a barrier, so the drive is no longer split in two (#6090 - @JakobLichterfeld)
+- fix(vehicle): start a charge that TeslaMate infers from range gained while the car was offline after a drive at the drive's newest position instead of the one stored last, which can be older (#6090 - @JakobLichterfeld)
+- fix(vehicle): with streaming, a charge that TeslaMate infers after the car charged without a connection right after a drive, such as in an underground garage, no longer starts before the drive ends, so the car no longer appears to charge while still driving (#6092 - @JakobLichterfeld)
 
 #### Build, CI, internal
 
@@ -86,6 +90,8 @@ Grafana no longer bundles its PostgreSQL data source since 13.2, so with Grafana
 - fix(nix): let `devenv test` run `mix ci` in `elixir/` after waiting for the devenv database, so it runs the same Elixir checks as CI instead of failing with "Could not find a Mix.Project" (#6084 - @JakobLichterfeld)
 - build(nix): fetch the Elixir dependencies silently when the devenv shell loads and show the output only if fetching fails (#6085 - @JakobLichterfeld)
 - build(nix): rebuild the devenv shell in direnv when a flake module in `nix/flake-modules/` changes, so the shell no longer stays on an outdated configuration (#6086 - @JakobLichterfeld)
+- ci: pin the OSV-Scanner reusable workflows to the v2.7.1 release commit instead of an untagged commit, so the pin matches a published release (#6088 - @JakobLichterfeld)
+- test(vehicle): assert in unit tests how a poll older than the drive's newest stream position is handled, so a regression fails CI even if the goldens are re-recorded (#6095 - @JakobLichterfeld)
 
 #### Dashboards
 
@@ -98,6 +104,7 @@ Grafana no longer bundles its PostgreSQL data source since 13.2, so with Grafana
 - fix(i18n): restore the placeholders that translations dropped or misnamed, so the software update tooltip shows its percentage in nine languages, and the range at 100% and the number validation errors show their values in Japanese (#5986 - @JakobLichterfeld)
 - i18n(tr): translate the missing web UI strings and fix existing translations (#5992 - @oguzhandemirelx)
 - i18n(cs): add a Czech translation of the web UI; browsers set to Slovak now get it instead of English (#6006 - @kalich5)
+- i18n(it): complete Italian translations (#6089 - @emanueletech)
 
 #### Documentation
 
@@ -108,6 +115,7 @@ Grafana no longer bundles its PostgreSQL data source since 13.2, so with Grafana
 - docs: add a PWA guide, linked from the README, and clarify the remote access note, now on every install page (#5455 - @JakobLichterfeld)
 - docs(projects): remove the projects that read the database, as MQTT is the only supported integration surface (#6048 - @JakobLichterfeld)
 - docs(projects): remove TeslaMate Guru, as its AI-generated answers are neither written nor reviewed by us (#6049 - @JakobLichterfeld)
+- docs(traefik): update to v3.8, as v3.6 no longer receives security fixes (#6096 - @JakobLichterfeld)
 
 ## [4.5.0] - 2026-11-17
 
