@@ -40,6 +40,7 @@ Grafana no longer bundles its PostgreSQL data source since 13.2, so with Grafana
 - fix(vehicle): with streaming, a charge that TeslaMate infers after the car charged without a connection right after a drive, such as in an underground garage, no longer starts before the drive ends, so the car no longer appears to charge while still driving (#6092 - @JakobLichterfeld)
 - fix(vehicle): no longer stay in "trying to sleep" for hours and miss drives when the stream stops delivering data, for example because Tesla's stream server keeps reporting the car as disconnected or sends garbled data (#6106 - @JakobLichterfeld)
 - fix(vehicle): with streaming, no longer record drives with less detail after service mode began during a drive, until the car has slept once (#6106 - @JakobLichterfeld)
+- feat: use Grafana 13.4.1 (#6124 - @JakobLichterfeld)
 
 #### Build, CI, internal
 
@@ -101,6 +102,22 @@ Grafana no longer bundles its PostgreSQL data source since 13.2, so with Grafana
 - refactor(rust): confine sqlx to the database layer `db`, so replacing the driver changes one module: the queries take a `db::Pool`, fail with `db::Error` and return no sqlx types (#5881 - @JakobLichterfeld)
 - build(deps): update flake.lock (#6101)
 - sec(deps): bump postgrex from 0.23.0 to 0.23.1 (#6102 - @JakobLichterfeld)
+- build(deps): bump the actions-deps group across 2 directories with 2 updates (#6119)
+- build(deps): bump tokio from 1.54.1 to 1.54.2 in /rust (#6109)
+- build(deps): bump tracing from 0.1.44 to 0.1.45 in /rust (#6110)
+- build(deps): bump jiff from 1.0.3 to 1.1.1 in /rust (#6113)
+- build(deps): bump tracing-subscriber from 0.3.23 to 0.3.24 in /rust (#6112)
+- build(deps-dev): bump sass from 1.108.2 to 1.109.0 in /elixir/assets (#6111)
+- build(deps): bump phoenix_live_view from 1.2.15 to 1.2.17 in /elixir (#6108)
+- build(deps): bump phoenix_ecto from 4.7.0 to 4.7.1 in /elixir (#6116)
+- build(deps): bump http-cache-semantics from 4.2.0 to 4.3.0 in /website (#6120)
+- build(deps): bump nimble_csv from 1.3.0 to 1.3.1 in /elixir (#6117)
+- build(deps): bump localize from 1.12.1 to 1.14.3 in /elixir (#6118)
+- build(deps): bump localize_web from 1.7.0 to 1.8.0 in /elixir (#6115)
+- build(deps): bump @geoman-io/leaflet-geoman-free from 2.20.8 to 2.20.9 in /elixir/assets (#6114)
+- sec(deps): add css-what override at version 8.1.0 and parse5 override at version 8.1.1 in /website (#6122 - @JakobLichterfeld)
+- sec(deps): bump mint from 1.11.0 to 1.12.1 and hpax from 1.1.0 to 1.1.1 in /elixir (#6123 - @JakobLichterfeld)
+- build(deps): bump websockex from 0.5.1 to 0.5.2 in /elixir (#6121)
 
 #### Dashboards
 
@@ -126,6 +143,7 @@ Grafana no longer bundles its PostgreSQL data source since 13.2, so with Grafana
 - docs(projects): remove the projects that read the database, as MQTT is the only supported integration surface (#6048 - @JakobLichterfeld)
 - docs(projects): remove TeslaMate Guru, as its AI-generated answers are neither written nor reviewed by us (#6049 - @JakobLichterfeld)
 - docs(traefik): update to v3.8, as v3.6 no longer receives security fixes (#6096 - @JakobLichterfeld)
+- docs(development): describe how to re-export the dashboards when updating Grafana (#6124 - @JakobLichterfeld)
 
 ## [4.5.0] - 2026-11-17
 
