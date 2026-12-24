@@ -33,6 +33,18 @@ let
     else
       pkgs.postgresql;
 
+  # Anyone who reaches the Erlang distribution and knows RELEASE_COOKIE can run
+  # code in TeslaMate. Only clients on this host use it (ExecStop and the
+  # maintenance scripts), so the nodes and epmd, their name server, listen on
+  # loopback. The node is named after localhost, as clients connect to the
+  # address the name resolves to, and the hostname may resolve to another one.
+  # Every client needs the same values: a client starts epmd if none is running.
+  distributionEnvironment = {
+    RELEASE_NODE = "teslamate@localhost";
+    ERL_EPMD_ADDRESS = "127.0.0.1";
+    ERL_AFLAGS = "-kernel inet_dist_use_interface {127,0,0,1}";
+  };
+
   inherit (lib)
     mkEnableOption
     mkOption
@@ -61,6 +73,9 @@ in
         - `ENCRYPTION_KEY` - encryption key used to encrypt database
         - `DATABASE_PASS` - password used to authenticate to database
         - `RELEASE_COOKIE` - unique value used by elixir for clustering
+
+        If the MQTT broker requires a password, it must also contain:
+        - `MQTT_PASSWORD` - password of `services.teslamate.mqtt.user`
       '';
     };
 
@@ -207,7 +222,31 @@ in
         type = with types; nullOr port;
         default = null;
         example = 1883;
-        description = "MQTT port.";
+        description = "MQTT port. `null` uses 1883, or 8883 with `tls.enable`.";
+      };
+
+      user = mkOption {
+        type = with types; nullOr str;
+        default = null;
+        example = "teslamate";
+        description = ''
+          MQTT username, or `null` to connect without one.
+
+          Set the password as `MQTT_PASSWORD` in `services.teslamate.secretsFile`,
+          so that it does not end up in the world-readable Nix store.
+        '';
+      };
+
+      tls.enable = mkOption {
+        type = types.bool;
+        default = false;
+        description = ''
+          Whether to connect to the MQTT broker over TLS. Without it, the
+          username and password are sent unencrypted.
+
+          TeslaMate verifies the certificate of the broker: it must be issued by
+          a publicly trusted certificate authority and be valid for `host`.
+        '';
       };
 
       discovery = {
@@ -265,6 +304,7 @@ in
           EnvironmentFile = cfg.secretsFile;
         };
         environment = mkMerge [
+          distributionEnvironment
           {
             PORT = toString cfg.port;
             DATABASE_USER = cfg.postgres.user;
@@ -286,6 +326,8 @@ in
           (mkIf cfg.mqtt.enable {
             MQTT_HOST = cfg.mqtt.host;
             MQTT_PORT = mkIf (cfg.mqtt.port != null) (toString cfg.mqtt.port);
+            MQTT_USERNAME = mkIf (cfg.mqtt.user != null) cfg.mqtt.user;
+            MQTT_TLS = mkIf cfg.mqtt.tls.enable "true";
             MQTT_HOME_ASSISTANT_DISCOVERY = mkIf cfg.mqtt.discovery.enable "true";
             MQTT_HOME_ASSISTANT_DISCOVERY_PREFIX = mkIf cfg.mqtt.discovery.enable cfg.mqtt.discovery.prefix;
             MQTT_HOME_ASSISTANT_DISCOVERY_URL = mkIf (
@@ -299,7 +341,7 @@ in
       environment.systemPackages = with pkgs; [
         (callPackage ./backup_and_restore.nix { inherit databaseConn postgresqlClient; })
         (callPackage ./maintenance.nix {
-          inherit databaseConn postgresqlClient;
+          inherit databaseConn postgresqlClient distributionEnvironment;
           environmentFilePath = cfg.secretsFile;
           getExe = getExe;
           teslamate = teslamate;

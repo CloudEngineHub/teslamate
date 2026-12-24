@@ -2,18 +2,54 @@
 
 ## [unreleased]
 
+### New features
+
+- feat(nix): add the options `mqtt.user` and `mqtt.tls.enable` to the NixOS module and document `MQTT_PASSWORD` for the secrets file (#6130 - @JakobLichterfeld)
+
+### Improvements and bug fixes
+
+- sec(nix): let the Erlang node and epmd listen on loopback only, also when `teslamate-close-drive` or `teslamate-close-charge` starts epmd, as they were reachable on every address (#6137 - @JakobLichterfeld)
+- sec(docker): let the Erlang node and epmd in the Docker image listen on loopback only, as other containers in the same network could reach them (#6138 - @JakobLichterfeld)
+
+#### Build, CI, internal
+
+- sec(deps): raise postcss-selector-parser override to version 7.2.1 in /website (#6127 - @JakobLichterfeld)
+- sec(deps): add domutils override at version 4.1.2 and disable the unused blog in /website (#6129 - @JakobLichterfeld)
+
+#### Dashboards
+
+#### Translations
+
+#### Documentation
+
+- docs(nixos): link the module options on main instead of an old commit, which lacked the newer options (#6130 - @JakobLichterfeld)
+
+## [4.6.0] - 2026-12-23
+
+One of your most requested features is here: TeslaMate now saves the battery capacity your car had when new, for each car. Enter it once on the settings page, and Battery Health always shows the degradation against it. It is the only value you need: the range when new is calculated from it. Until you enter it, the dashboard estimates both from your charges as before.
+
 TeslaMate stores the data point at which a drive or charge starts or ends as one position. This reduces database writes and makes the speed histogram on Drive Stats, the elevation summary on Drive Details and the consumption on Charging Stats, Efficiency, Statistics and Trip correct.
 
-### NixOS: Grafana plugins come from the configuration
+Incomplete Charges, Battery Health, Charge Details and the charging values on Overview load much faster, especially with a large database or several cars.
 
-Grafana no longer bundles its PostgreSQL data source since 13.2, so with Grafana 13.2 or later the [NixOS module](https://docs.teslamate.org/docs/installation/nixos) now installs it through `services.grafana.declarativePlugins`. From then on, Grafana loads plugins only from that list: plugins you installed by hand into Grafana's data directory are no longer loaded. Add them to `services.grafana.declarativePlugins` in your configuration.
+The Efficiency dashboard now shows how your consumption develops over time, how it depends on your speed and how much you have charged. We use the latest Grafana (13.4.1) with its security fixes.
+PostgreSQL 19 is officially supported ([upgrade guide](https://docs.teslamate.org/docs/maintenance/upgrading_postgres)).
+An import no longer stops at data TeslaMate cannot save, but skips and lists it.
+
+**Note for Home Assistant users:** Home Assistant now names newly discovered entities after your car, for example `sensor.<car name>_state` instead of `sensor.tesla_state`. Entities it already knows keep their IDs. If you set up discovery anew, check the IDs in your dashboards, automations and scripts.
+
+**Note for NixOS users:** With Grafana 13.2 or later, the [NixOS module](https://docs.teslamate.org/docs/installation/nixos) now makes Grafana load only the plugins listed in `services.grafana.declarativePlugins`. If you installed plugins by hand, add them there.
+
+To make your TeslaMate experience even better, we have made 120 improvements.
+
+Enjoy, and happy holidays!
 
 ### New features
 
 - feat: show the commit next to the version in the settings and the log, for example 4.5.0 (abcd123), so a build of a branch is recognizable without a version change (#5994 - @JakobLichterfeld)
 - feat(nix): default new installations to the PostgreSQL version NixOS picks for their stateVersion, while existing installations keep PostgreSQL 17 (#6024 - @JakobLichterfeld)
 - feat(geocoder): look up addresses on your own Nominatim server with NOMINATIM_API_HOST (#6026 - @gridpin-reserve)
-- feat: store the usable battery capacity when new per car on the settings page, so the Battery Health dashboard no longer shares it between all cars and calculates the rated range when new from it (#6059 - @jmtatsch)
+- feat: store the usable battery capacity when new per car on the settings page, so the Battery Health dashboard no longer shares it between all cars and calculates the range when new from it (#6059, #6126 - @jmtatsch, @JakobLichterfeld)
 
 ### Improvements and bug fixes
 
@@ -118,6 +154,7 @@ Grafana no longer bundles its PostgreSQL data source since 13.2, so with Grafana
 - sec(deps): add css-what override at version 8.1.0 and parse5 override at version 8.1.1 in /website (#6122 - @JakobLichterfeld)
 - sec(deps): bump mint from 1.11.0 to 1.12.1 and hpax from 1.1.0 to 1.1.1 in /elixir (#6123 - @JakobLichterfeld)
 - build(deps): bump websockex from 0.5.1 to 0.5.2 in /elixir (#6121)
+- build(deps): update flake.lock (#6125)
 
 #### Dashboards
 
@@ -3597,7 +3634,8 @@ New users need to sign in via the web interface.
 
 ## [1.0.0] - 2019-07-25
 
-[unreleased]: https://github.com/teslamate-org/teslamate/compare/v4.5.0...HEAD
+[unreleased]: https://github.com/teslamate-org/teslamate/compare/v4.6.0...HEAD
+[4.6.0]: https://github.com/teslamate-org/teslamate/compare/v4.5.0...v4.6.0
 [4.5.0]: https://github.com/teslamate-org/teslamate/compare/v4.4.0...v4.5.0
 [4.4.0]: https://github.com/teslamate-org/teslamate/compare/v4.3.0...v4.4.0
 [4.3.0]: https://github.com/teslamate-org/teslamate/compare/v4.2.0...v4.3.0
