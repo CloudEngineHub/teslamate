@@ -2,7 +2,7 @@
 
 ## [unreleased]
 
-Under the hood, the Rust rewrite now has its safety net. 1,073 contract cases and 291 replayed scenarios pin what TeslaMate does today: what it asks Tesla and when, your drives, charges and their costs, MQTT, the import, every log message and every text on its pages.
+Under the hood, the Rust rewrite now has its safety net. 1,073 contract cases and 306 replayed scenarios pin what TeslaMate does today: what it asks Tesla and when, your drives, charges and their costs, MQTT, the import, every log message and every text on its pages.
 They are plain JSON, so the Elixir code and the Rust port are checked against the same cases, and the port only takes over once it does the same (#6163).
 
 Writing them uncovered 32 bugs, which we will fix over the coming releases ([full list](https://github.com/teslamate-org/teslamate/pull/6163)). Most need an unusual setting or an unusual answer from Tesla.
@@ -35,8 +35,17 @@ Writing them uncovered 32 bugs, which we will fix over the coming releases ([ful
 - build(deps-dev): bump meck from 1.2.0 to 1.3.0 in /elixir (#6178)
 - sec(deps): bump the Docker builder to Elixir 1.20.5 with Erlang/OTP 29.2.1, so that the Docker image contains their security fixes, such as for CVE-2026-128875 (#6183 - @WinkelB)
 - build(deps): bump elixir from 1.20.4-otp-29 to 1.20.5-otp-29 in ci and docs, so that CI tests the version the Docker image ships (#6183 - @JakobLichterfeld)
+- test(characterization): replay a user resuming logging and the first stream data between two polls, where they usually arrive, so that the Rust port is checked against it, and let the answer to a running poll always come first, as three replays failed at random on a busy machine (#6184 - @JakobLichterfeld)
+- test(characterization): replay streaming as in production, with the check for a real online at the start and stream data between two polls, so that the Rust port is checked against what TeslaMate really does (#6185 - @JakobLichterfeld)
+- ci: delete the images and caches of closed pull requests when a branch is deleted and every hour, so that they are also gone after a merge conflict or a build that finishes after the merge, and pull requests from forks no longer leave failed runs; those of a deleted branch are deleted together with it (#6186 - @JakobLichterfeld)
+- ci: let only main save the Nix and Grafana caches, so that they stay available to pull requests and speed up their checks (#6186 - @JakobLichterfeld)
+- ci: end the purpose in the Nix cache keys with an underscore, so that the Rust checks no longer restore the cache of the Rust database test (#6186 - @JakobLichterfeld)
+- test(vault): keep the other `System` functions available while two Vault tests replace some of them, as the test suite aborted at random in CI when the database pool called one of the missing functions (#6188 - @JakobLichterfeld)
+- test(import): wait until the import's vehicle process is monitored before stopping it, as five import tests could fail at random on a busy machine when it was gone first (#6189 - @JakobLichterfeld)
 
 #### Dashboards
+
+- fix(grafana): let all dashboards use the time zone set in the Grafana profile instead of always the browser's (#6132 - @zalishchuk)
 
 #### Translations
 
