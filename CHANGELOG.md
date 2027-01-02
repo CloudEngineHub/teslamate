@@ -43,6 +43,16 @@ Writing them uncovered 32 bugs, which we will fix over the coming releases ([ful
 - test(vault): keep the other `System` functions available while two Vault tests replace some of them, as the test suite aborted at random in CI when the database pool called one of the missing functions (#6188 - @JakobLichterfeld)
 - test(import): wait until the import's vehicle process is monitored before stopping it, as five import tests could fail at random on a busy machine when it was gone first (#6189 - @JakobLichterfeld)
 - feat(rust): add an MQTT client that delivers the latest value of each topic, so that the Rust port can publish like the Elixir app (#5955 - @brianmay, @JakobLichterfeld)
+- build(deps): bump js-yaml from 4.3.2 to 4.3.3 in /website (#6193)
+- build(deps): bump ws from 8.23.1 to 8.23.4 in /website (#6194)
+- build(deps): bump the actions-deps group across 1 directory with 3 updates (#6204)
+- build(deps-dev): bump sass from 2.2.0 to 2.3.0 in /elixir/assets (#6198)
+- build(deps): bump localize from 1.14.4 to 1.16.1 in /elixir (#6197)
+- build(deps): bump tokio-rustls from 0.26.5 to 0.26.6 in /rust (#6199)
+- build(deps): bump bytes from 1.12.1 to 1.12.2 in /rust (#6200)
+- build(deps): bump rand from 0.10.3 to 0.10.5 in /rust (#6201)
+- build(deps): bump thiserror from 2.0.21 to 2.0.24 in /rust (#6202)
+- build(deps): bump webpki-roots from 1.0.10 to 1.0.12 in /rust (#6203)
 
 #### Dashboards
 
@@ -53,6 +63,7 @@ Writing them uncovered 32 bugs, which we will fix over the coming releases ([ful
 #### Documentation
 
 - docs(nixos): link the module options on main instead of an old commit, which lacked the newer options (#6130 - @JakobLichterfeld)
+- docs: update the Fleet API guide, so that direct setups use the auth host Tesla requires, users know the costs, and the streaming examples no longer turn off the certificate check (#6192 - @dmaicher)
 
 ## [4.6.0] - 2026-12-23
 
